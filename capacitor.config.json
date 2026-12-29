@@ -1,0 +1,8 @@
+{
+  "appId": "com.nadeem.rgbcalculator",
+  "appName": "RGB Calculator",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
