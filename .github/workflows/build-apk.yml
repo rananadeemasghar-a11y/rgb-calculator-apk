@@ -27,6 +27,7 @@ jobs:
       - name: Install Capacitor & Generate Android Project
         run: |
           npm install
+          npm install -D @capacitor/cli@^6.0.0
           npx cap add android || true
           npx cap sync android
 
