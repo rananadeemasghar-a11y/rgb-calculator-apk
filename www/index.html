@@ -1,0 +1,746 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="light-mode">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
+  <title>RGB Calculator</title>
+  <style>
+    /* Theme & Design Tokens (Light Mode is default initial theme) */
+    :root {
+      --r: 0;
+      --g: 255;
+      --b: 200;
+      --hue: 167;
+      --rgb: rgb(var(--r), var(--g), var(--b));
+      --bg: #eef2f7;
+      --outer-bg: #dde3ec;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --header-bg: rgba(255, 255, 255, 0.88);
+      --footer-bg: rgba(255, 255, 255, 0.94);
+      --border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --muted: #475569;
+      --track-empty: #cbd5e1;
+      --card-gap: 14px;
+    }
+
+    /* Dark Mode Tokens toggled on by the top-left Dark Mode button */
+    :root.dark-mode {
+      --bg: #070a0f;
+      --outer-bg: #040609;
+      --surface: #0f141e;
+      --surface-2: #161d2b;
+      --header-bg: rgba(15, 20, 30, 0.85);
+      --footer-bg: rgba(15, 20, 30, 0.92);
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f6fb;
+      --muted: #8b95a7;
+      --track-empty: #1f2937;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--outer-bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100dvh;
+      overflow: hidden;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    /* Full-screen native mobile app shell (no side borders) */
+    .app {
+      width: 100%;
+      max-width: 480px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      overflow: hidden;
+      transition: background 0.2s ease;
+    }
+
+    /* Non-scrolling pinned top zone so keyboard never hides header, actions, or shade */
+    .pinned-top {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      z-index: 2;
+    }
+
+    .pinned-controls {
+      padding: 14px 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--card-gap);
+    }
+
+    /* Option 2: Centered Glass Capsule Top App Bar */
+    .app-header {
+      padding: 24px 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .app-header::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--rgb);
+      box-shadow: 0 0 12px var(--rgb);
+    }
+
+    .header-capsule {
+      padding: 9px 18px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.03);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 0 20px color-mix(in srgb, var(--rgb) 16%, transparent);
+    }
+
+    :root.dark-mode .header-capsule {
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .app-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text);
+      text-shadow: 0 0 14px color-mix(in srgb, var(--rgb) 45%, transparent);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--rgb);
+      box-shadow: 0 0 12px var(--rgb);
+      flex-shrink: 0;
+    }
+
+    /* Scrollable Workspace */
+    .app-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: stretch;
+      gap: var(--card-gap);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Top Side-by-Side Buttons */
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      margin: 0;
+    }
+
+    .lock-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .lock-btn.locked {
+      background: var(--rgb);
+      color: #070a0f;
+      border-color: var(--rgb);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--rgb) 45%, transparent);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+      transition: opacity 0.2s ease, border-color 0.2s ease;
+    }
+
+    .card.is-locked {
+      opacity: 0.72;
+      border-color: color-mix(in srgb, var(--rgb) 35%, var(--border));
+    }
+
+    /* Wide HEX Readout + Color Swatch */
+    .readout-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .hex-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      min-width: 112px;
+    }
+
+    .swatch {
+      flex: 1;
+      height: 60px;
+      border-radius: 12px;
+      background: var(--rgb);
+      border: 1px solid var(--border);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--rgb) 38%, transparent);
+    }
+
+    /* Fixed-Color Sliders */
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 17px;
+      padding: 18px 16px;
+    }
+
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .control.r label { color: #ff3b3b; }
+    .control.g label { color: #22c55e; }
+    .control.b label { color: #3b82f6; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--track-empty);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      cursor: pointer;
+    }
+
+    #rSlider::-webkit-slider-thumb { background: #ff3b3b; box-shadow: 0 0 10px rgba(255, 59, 59, 0.65); }
+    #gSlider::-webkit-slider-thumb { background: #22c55e; box-shadow: 0 0 10px rgba(34, 197, 94, 0.65); }
+    #bSlider::-webkit-slider-thumb { background: #3b82f6; box-shadow: 0 0 10px rgba(59, 130, 246, 0.65); }
+
+    /* Action Buttons */
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin: 0;
+    }
+
+    button {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled,
+    input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    button.primary.active,
+    button.mode-active {
+      background: var(--rgb);
+      color: #070a0f;
+      border-color: var(--rgb);
+    }
+
+    /* Code Checker (no helper text underneath) */
+    .section-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .checker-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .checker-row input {
+      flex: 1;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .checker-row input:focus {
+      border-color: var(--rgb);
+    }
+
+    .checker-row button {
+      flex: 0 0 auto;
+      padding: 11px 16px;
+      border-color: var(--rgb);
+    }
+
+    /* Interactive 7-Color Rainbow Spectrum Hue Bar */
+    .spectrum-wrap {
+      position: relative;
+      width: 100%;
+      height: 30px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        #ff0000 0%,
+        #ffff00 17%,
+        #00ff00 33%,
+        #00ffff 50%,
+        #0000ff 67%,
+        #ff00ff 83%,
+        #ff0000 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      touch-action: none;
+      cursor: ew-resize;
+      user-select: none;
+    }
+
+    .spectrum-wrap.locked {
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .hue-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text);
+      font-size: 0.78rem;
+    }
+
+    /* Bottom Footer Bar */
+    .app-footer {
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.86rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: var(--text);
+      background: var(--footer-bg);
+      border-top: 1px solid var(--border);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .app-footer::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--rgb);
+      box-shadow: 0 0 12px var(--rgb);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="pinned-top">
+      <header class="app-header">
+        <div class="header-capsule">
+          <h1 class="app-title">RGB Calculator</h1>
+          <span class="status-dot" aria-hidden="true"></span>
+        </div>
+      </header>
+
+      <div class="pinned-controls">
+        <div class="top-actions">
+          <button id="darkModeBtn" type="button" aria-pressed="false">Dark Mode</button>
+          <button id="lockBtn" class="lock-btn" type="button" aria-pressed="false">
+            <span id="lockIcon" aria-hidden="true">🔓</span>
+            <span id="lockLabel">Lock Color</span>
+          </button>
+        </div>
+
+        <section class="card readout-card">
+          <div class="hex-value" id="hexText">#00FFC8</div>
+          <div class="swatch" aria-label="Color preview"></div>
+        </section>
+      </div>
+    </div>
+
+    <main class="app-body">
+      <section class="card slider-group" id="sliderCard">
+        <div class="control r">
+          <label for="rSlider"><span>Red (R)</span><span id="rVal">0 (0%)</span></label>
+          <input id="rSlider" type="range" min="0" max="255" value="0" />
+        </div>
+        <div class="control g">
+          <label for="gSlider"><span>Green (G)</span><span id="gVal">255 (100%)</span></label>
+          <input id="gSlider" type="range" min="0" max="255" value="255" />
+        </div>
+        <div class="control b">
+          <label for="bSlider"><span>Blue (B)</span><span id="bVal">200 (78%)</span></label>
+          <input id="bSlider" type="range" min="0" max="255" value="200" />
+        </div>
+      </section>
+
+      <div class="actions">
+        <button id="autoBtn" class="primary" type="button">Auto RGB Cycle</button>
+        <button id="copyBtn" type="button">Copy CSS</button>
+      </div>
+
+      <section class="card" id="checkerCard">
+        <div class="section-title"><span>RGB / HEX Code Checker</span></div>
+        <div class="checker-row">
+          <input id="codeInput" type="text" placeholder="e.g. rgb(255, 0, 128) or #FF5733" autocomplete="off" />
+          <button id="applyBtn" type="button">Apply</button>
+        </div>
+      </section>
+
+      <section class="card" id="spectrumCard">
+        <div class="section-title">
+          <span>Rainbow Spectrum</span>
+          <span class="hue-readout" id="hueText">167°</span>
+        </div>
+        <div class="spectrum-wrap" id="spectrumBar" role="slider" aria-label="Rainbow Spectrum Hue" aria-valuemin="0" aria-valuemax="360" aria-valuenow="167" tabindex="0"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Developer: Nadeem Ahmad</span>
+    </footer>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const sliders = {
+      r: document.getElementById("rSlider"),
+      g: document.getElementById("gSlider"),
+      b: document.getElementById("bSlider"),
+    };
+    const labels = {
+      r: document.getElementById("rVal"),
+      g: document.getElementById("gVal"),
+      b: document.getElementById("bVal"),
+    };
+    const hexText = document.getElementById("hexText");
+    const hueText = document.getElementById("hueText");
+    const autoBtn = document.getElementById("autoBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const darkModeBtn = document.getElementById("darkModeBtn");
+    const lockBtn = document.getElementById("lockBtn");
+    const lockIcon = document.getElementById("lockIcon");
+    const lockLabel = document.getElementById("lockLabel");
+    const sliderCard = document.getElementById("sliderCard");
+    const checkerCard = document.getElementById("checkerCard");
+    const spectrumCard = document.getElementById("spectrumCard");
+    const codeInput = document.getElementById("codeInput");
+    const applyBtn = document.getElementById("applyBtn");
+    const spectrumBar = document.getElementById("spectrumBar");
+
+    let autoMode = false;
+    let isDarkMode = false;
+    let isLocked = false;
+    let rafId = null;
+    let hue = 167;
+    let currentRgbString = "rgb(0, 255, 200)";
+    let isDraggingSpectrum = false;
+
+    function toHex(n) {
+      return Number(n).toString(16).padStart(2, "0").toUpperCase();
+    }
+
+    function updateSliderTrack(slider, val, color) {
+      const pct = Math.round((val / 255) * 100);
+      const emptyColor = isDarkMode ? "#1f2937" : "#cbd5e1";
+      slider.style.background = `linear-gradient(to right, ${color} ${pct}%, ${emptyColor} ${pct}%)`;
+      return pct;
+    }
+
+    function rgbToHue(r, g, b) {
+      r /= 255;
+      g /= 255;
+      b /= 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const delta = max - min;
+      if (delta === 0) return hue;
+      let h = 0;
+      if (max === r) h = ((g - b) / delta) % 6;
+      else if (max === g) h = (b - r) / delta + 2;
+      else h = (r - g) / delta + 4;
+      h = Math.round(h * 60);
+      return h < 0 ? h + 360 : h;
+    }
+
+    function hslToRgb(h, s, l) {
+      s /= 100;
+      l /= 100;
+      const k = (n) => (n + h / 30) % 12;
+      const a = s * Math.min(l, 1 - l);
+      const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+      return [Math.round(255 * f(0)), Math.round(255 * f(8)), Math.round(255 * f(4))];
+    }
+
+    function applyRGB(r, g, b, syncHue = true) {
+      r = Math.max(0, Math.min(255, Math.round(Number(r))));
+      g = Math.max(0, Math.min(255, Math.round(Number(g))));
+      b = Math.max(0, Math.min(255, Math.round(Number(b))));
+
+      root.style.setProperty("--r", r);
+      root.style.setProperty("--g", g);
+      root.style.setProperty("--b", b);
+
+      if (syncHue) hue = rgbToHue(r, g, b);
+      root.style.setProperty("--hue", hue);
+      hueText.textContent = `${hue}°`;
+      spectrumBar.setAttribute("aria-valuenow", String(hue));
+
+      sliders.r.value = r;
+      sliders.g.value = g;
+      sliders.b.value = b;
+
+      const rPct = updateSliderTrack(sliders.r, r, "#ff3b3b");
+      const gPct = updateSliderTrack(sliders.g, g, "#22c55e");
+      const bPct = updateSliderTrack(sliders.b, b, "#3b82f6");
+
+      labels.r.textContent = `${r} (${rPct}%)`;
+      labels.g.textContent = `${g} (${gPct}%)`;
+      labels.b.textContent = `${b} (${bPct}%)`;
+
+      hexText.textContent = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+      currentRgbString = `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function copyTextWithFallback(text, onDone) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        onDone("Copied!");
+      } catch {
+        onDone("Copy Failed");
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    ["r", "g", "b"].forEach((ch) => {
+      sliders[ch].addEventListener("input", () => {
+        if (isLocked) return;
+        stopAuto();
+        applyRGB(sliders.r.value, sliders.g.value, sliders.b.value, true);
+      });
+    });
+
+    function setHueFromClientX(clientX) {
+      if (isLocked) return;
+      const rect = spectrumBar.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      hue = Math.round(ratio * 360) % 360;
+      const [r, g, b] = hslToRgb(hue, 100, 50);
+      stopAuto();
+      applyRGB(r, g, b, false);
+    }
+
+    spectrumBar.addEventListener("pointerdown", (e) => {
+      if (isLocked) return;
+      isDraggingSpectrum = true;
+      spectrumBar.setPointerCapture(e.pointerId);
+      setHueFromClientX(e.clientX);
+    });
+
+    spectrumBar.addEventListener("pointermove", (e) => {
+      if (!isDraggingSpectrum || isLocked) return;
+      setHueFromClientX(e.clientX);
+    });
+
+    spectrumBar.addEventListener("pointerup", () => {
+      isDraggingSpectrum = false;
+    });
+
+    spectrumBar.addEventListener("keydown", (e) => {
+      if (isLocked) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        hue = (hue + 4) % 360;
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        hue = (hue - 4 + 360) % 360;
+      } else {
+        return;
+      }
+      const [r, g, b] = hslToRgb(hue, 100, 50);
+      stopAuto();
+      applyRGB(r, g, b, false);
+    });
+
+    function cycleRGB() {
+      if (isLocked) return;
+      hue = (hue + 1) % 360;
+      const [r, g, b] = hslToRgb(hue, 100, 50);
+      applyRGB(r, g, b, false);
+      if (autoMode) rafId = requestAnimationFrame(cycleRGB);
+    }
+
+    function stopAuto() {
+      autoMode = false;
+      autoBtn.classList.remove("active");
+      if (rafId) cancelAnimationFrame(rafId);
+    }
+
+    autoBtn.addEventListener("click", () => {
+      if (isLocked) return;
+      if (autoMode) stopAuto();
+      else {
+        autoMode = true;
+        autoBtn.classList.add("active");
+        rafId = requestAnimationFrame(cycleRGB);
+      }
+    });
+
+    function setLockState(locked) {
+      isLocked = locked;
+      if (isLocked) {
+        stopAuto();
+        isDraggingSpectrum = false;
+      }
+      lockBtn.classList.toggle("locked", isLocked);
+      lockBtn.setAttribute("aria-pressed", String(isLocked));
+      lockIcon.textContent = isLocked ? "🔒" : "🔓";
+      lockLabel.textContent = isLocked ? "Locked" : "Lock Color";
+      autoBtn.disabled = isLocked;
+      codeInput.disabled = isLocked;
+      applyBtn.disabled = isLocked;
+      sliders.r.disabled = isLocked;
+      sliders.g.disabled = isLocked;
+      sliders.b.disabled = isLocked;
+      spectrumBar.classList.toggle("locked", isLocked);
+      spectrumBar.setAttribute("aria-disabled", String(isLocked));
+      spectrumBar.tabIndex = isLocked ? -1 : 0;
+      sliderCard.classList.toggle("is-locked", isLocked);
+      checkerCard.classList.toggle("is-locked", isLocked);
+      spectrumCard.classList.toggle("is-locked", isLocked);
+    }
+
+    lockBtn.addEventListener("click", () => {
+      setLockState(!isLocked);
+    });
+
+    darkModeBtn.addEventListener("click", () => {
+      isDarkMode = !isDarkMode;
+      root.classList.toggle("dark-mode", isDarkMode);
+      root.classList.toggle("light-mode", !isDarkMode);
+      darkModeBtn.classList.toggle("mode-active", isDarkMode);
+      darkModeBtn.setAttribute("aria-pressed", String(isDarkMode));
+      darkModeBtn.textContent = isDarkMode ? "Light Mode" : "Dark Mode";
+      applyRGB(sliders.r.value, sliders.g.value, sliders.b.value, false);
+    });
+
+    copyBtn.addEventListener("click", () => {
+      const css = `:root { --rgb: ${currentRgbString}; }`;
+      copyTextWithFallback(css, (label) => {
+        copyBtn.textContent = label;
+        setTimeout(() => (copyBtn.textContent = "Copy CSS"), 1200);
+      });
+    });
+
+    function parseAndApply() {
+      if (isLocked) return;
+      const raw = codeInput.value.trim();
+      const rgbMatch = raw.match(/^(?:rgb\s*\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)?$/i);
+      const hexMatch = raw.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+      if (rgbMatch) {
+        const [, r, g, b] = rgbMatch;
+        if (Number(r) <= 255 && Number(g) <= 255 && Number(b) <= 255) {
+          stopAuto();
+          applyRGB(r, g, b, true);
+        }
+      } else if (hexMatch) {
+        let hex = hexMatch[1];
+        if (hex.length === 3) hex = hex.split("").map((c) => c + c).join("");
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        stopAuto();
+        applyRGB(r, g, b, true);
+      }
+    }
+
+    applyBtn.addEventListener("click", parseAndApply);
+    codeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") parseAndApply();
+    });
+    codeInput.addEventListener("focus", () => {
+      setTimeout(() => {
+        codeInput.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }, 150);
+    });
+
+    applyRGB(0, 255, 200, true);
+  </script>
+</body>
+</html>
+```
